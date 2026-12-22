@@ -1,0 +1,31 @@
+name: Deploy Web to Proxmox (web01 & web02)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Verify runner & targets
+        run: |
+          echo "Running on: $(whoami)@$(hostname)"
+          for IP in 192.168.1.221 192.168.1.222; do
+            echo "Checking $IP -> $(ssh -o BatchMode=yes -o StrictHostKeyChecking=no root@$IP hostname)"
+          done
+
+      - name: Sync files to web01 & web02
+        run: |
+          for IP in 192.168.1.221 192.168.1.222; do
+            echo "=== Deploying to $IP ==="
+            rsync -avz --delete \
+              --exclude='.git' \
+              --exclude='.github' \
+              ./ root@$IP:/var/www/html/
+            ssh -o BatchMode=yes root@$IP "nginx -t && systemctl reload nginx"
+          done
